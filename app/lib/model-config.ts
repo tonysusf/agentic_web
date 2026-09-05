@@ -20,11 +20,6 @@ export const MODEL_OPTIONS = [
     kind: "chat"
   },
   {
-    id: "openai/gpt-oss-20b:free",
-    label: "OpenAI gpt-oss 20B",
-    kind: "chat"
-  },
-  {
     id: "nvidia/nemotron-3-embed-1b:free",
     label: "NVIDIA Nemotron 3 Embed 1B",
     kind: "embedding"
@@ -37,6 +32,7 @@ export const MODEL_OPTIONS = [
 ] as const satisfies ReadonlyArray<{ id: string; label: string; kind: ModelKind }>;
 
 const RETIRED_MODELS: Record<string, string> = {
+  "openai/gpt-oss-20b:free": DEFAULT_MODEL,
   "openai/gpt-oss-120b:free": DEFAULT_MODEL,
   "openrouter/free": DEFAULT_MODEL,
   "google/gemma-4-26b-a4b-it:free": DEFAULT_MODEL

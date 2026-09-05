@@ -328,31 +328,30 @@ function OpenRouterConsole({ entries }: { entries: ConsoleEntry[] }) {
 }
 
 function TypingMessage({
+  id,
   text,
-  onComplete,
-  onProgress
+  onComplete
 }: {
+  id: string;
   text: string;
-  onComplete: () => void;
-  onProgress: () => void;
+  onComplete: (id: string) => void;
 }) {
   const [visibleText, setVisibleText] = useState("");
 
   useEffect(() => {
     let currentIndex = 0;
     const intervalId = window.setInterval(() => {
-      currentIndex += 1;
+      currentIndex += 5;
       setVisibleText(text.slice(0, currentIndex));
-      onProgress();
 
       if (currentIndex >= text.length) {
         window.clearInterval(intervalId);
-        onComplete();
+        onComplete(id);
       }
-    }, 18);
+    }, 90);
 
     return () => window.clearInterval(intervalId);
-  }, [onComplete, onProgress, text]);
+  }, [id, onComplete, text]);
 
   return (
     <div className="message-markdown">
@@ -388,35 +387,64 @@ export default function AgenticClient({
   const [consoleEntries, setConsoleEntries] = useState<ConsoleEntry[]>([]);
   const [consoleStorageReady, setConsoleStorageReady] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
+  const messagesRef = useRef<HTMLDivElement>(null);
+  const composerRef = useRef<HTMLDivElement>(null);
   const conversationEndRef = useRef<HTMLDivElement>(null);
   const scrollFrameRef = useRef<number | null>(null);
+  const followConversationRef = useRef(true);
   const conversationRef = useRef(0);
   const canSubmit = prompt.trim().length > 0 && !isSubmitting;
 
   const scrollConversationToBottom = useCallback(() => {
-    if (scrollFrameRef.current !== null) {
+    if (!followConversationRef.current || scrollFrameRef.current !== null) {
       return;
     }
 
     scrollFrameRef.current = window.requestAnimationFrame(() => {
-      conversationEndRef.current?.scrollIntoView({ block: "end", behavior: "auto" });
       scrollFrameRef.current = null;
+      if (!followConversationRef.current) return;
+      const bottom = conversationEndRef.current?.getBoundingClientRect().bottom;
+      const visibleBottom = composerRef.current?.getBoundingClientRect().top ?? window.innerHeight;
+      // Only move down when content has grown past the composer. Never realign
+      // short messages upward or repeatedly scroll while a line is being typed.
+      if (bottom !== undefined && bottom > visibleBottom - 16) {
+        window.scrollBy({ top: bottom - visibleBottom + 16, behavior: "instant" });
+      }
     });
   }, []);
 
   useEffect(() => {
+    const messagesElement = messagesRef.current;
+    if (!isChatOpen || !messagesElement) return;
+    let previousTop = window.scrollY;
+    const onScroll = () => {
+      const top = window.scrollY;
+      const bottom = conversationEndRef.current?.getBoundingClientRect().bottom ?? 0;
+      const visibleBottom = composerRef.current?.getBoundingClientRect().top ?? window.innerHeight;
+      if (top < previousTop - 1) followConversationRef.current = false;
+      else if (top > previousTop + 1 && bottom <= visibleBottom + 96) {
+        followConversationRef.current = true;
+      }
+      previousTop = top;
+    };
+    const observer = new ResizeObserver(scrollConversationToBottom);
+    observer.observe(messagesElement);
+    window.addEventListener("scroll", onScroll, { passive: true });
     return () => {
+      observer.disconnect();
+      window.removeEventListener("scroll", onScroll);
       if (scrollFrameRef.current !== null) {
         window.cancelAnimationFrame(scrollFrameRef.current);
+        scrollFrameRef.current = null;
       }
     };
-  }, []);
+  }, [isChatOpen, scrollConversationToBottom]);
 
-  useEffect(() => {
-    if (messages.length > 0 || isSubmitting || error) {
-      scrollConversationToBottom();
-    }
-  }, [error, isSubmitting, messages.length, scrollConversationToBottom]);
+  const finishTyping = useCallback((id: string) => {
+    setMessages((currentMessages) => currentMessages.map((message) =>
+      message.id === id ? { ...message, isTyping: false } : message
+    ));
+  }, []);
 
   useEffect(() => {
     window.setTimeout(() => {
@@ -491,6 +519,7 @@ export default function AgenticClient({
     }
 
     setIsSubmitting(true);
+    followConversationRef.current = true;
     setError("");
     setIsChatOpen(true);
     if (!isChatOpen) {
@@ -530,7 +559,11 @@ export default function AgenticClient({
         id: crypto.randomUUID(),
         role: "assistant",
         content: data.result,
-        isTyping: true
+        // The API returns the full answer. Avoid artificial layout churn on
+        // touch/mobile browsers and respect reduced-motion preferences.
+        isTyping: !window.matchMedia(
+          "(pointer: coarse), (max-width: 760px), (prefers-reduced-motion: reduce)"
+        ).matches
       };
       setMessages((currentMessages) => {
         return [...currentMessages, assistantMessage];
@@ -567,6 +600,7 @@ export default function AgenticClient({
   }
 
   function handleNewTask() {
+    followConversationRef.current = true;
     stopSpeech();
     conversationRef.current += 1;
     setMessages([]);
@@ -580,6 +614,7 @@ export default function AgenticClient({
   }
 
   function handleSignOut() {
+    followConversationRef.current = true;
     stopSpeech();
     conversationRef.current += 1;
     const nextSessionId = crypto.randomUUID();
@@ -721,7 +756,7 @@ export default function AgenticClient({
             />
           </div>
 
-          <div className="messages">
+          <div className="messages" ref={messagesRef}>
             {messages.length === 0 && !isSubmitting && !error && (
               <article className="empty-chat">
                 <p className="message-role">New task</p>
@@ -735,15 +770,9 @@ export default function AgenticClient({
                 {message.role === "user" ? <p className="message-role">You</p> : <AssistantLogo />}
                 {message.isTyping ? (
                   <TypingMessage
+                    id={message.id}
                     text={message.content}
-                    onProgress={scrollConversationToBottom}
-                    onComplete={() =>
-                      setMessages((currentMessages) =>
-                        currentMessages.map((currentMessage) =>
-                          currentMessage.id === message.id ? { ...currentMessage, isTyping: false } : currentMessage
-                        )
-                      )
-                    }
+                    onComplete={finishTyping}
                   />
                 ) : (
                   <div className="message-markdown">
@@ -804,7 +833,7 @@ export default function AgenticClient({
             <div className="conversation-end" ref={conversationEndRef} aria-hidden="true" />
           </div>
 
-          <div className="chat-composer">{composer}</div>
+          <div className="chat-composer" ref={composerRef}>{composer}</div>
         </section>
 
         {isConsoleVisible ? <OpenRouterConsole entries={consoleEntries} /> : null}
