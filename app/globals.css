@@ -936,6 +936,38 @@ textarea {
   display: block;
 }
 
+.message-speak-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  margin-top: 10px;
+  padding: 5px 10px;
+  color: #6f6b64;
+  background: transparent;
+  border: 1px solid #deddd7;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.message-speak-button:hover:not(:disabled),
+.message-speak-button[aria-pressed="true"] {
+  color: #34322e;
+  background: #eeeeea;
+}
+
+.message-speak-button:focus-visible {
+  outline: 2px solid #34322e;
+  outline-offset: 2px;
+}
+
+.message-speak-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .message-markdown p {
   margin: 0 0 10px;
 }

@@ -13,10 +13,13 @@ import {
   Plus,
   Search,
   Sparkles,
-  Trash2
+  Trash2,
+  Volume2,
+  Square
 } from "lucide-react";
 import Link from "next/link";
 import { MarkdownText } from "./components/markdown-text";
+import { useSpeech } from "./lib/use-speech";
 
 type ApiResponse = {
   result: string;
@@ -373,6 +376,7 @@ export default function AgenticClient({
   models
 }: AgenticClientProps) {
   const [prompt, setPrompt] = useState("");
+  const { supported: speechSupported, speakingId, speechError, speak, stop: stopSpeech } = useSpeech();
   const [selectedModel, setSelectedModel] = useState(llmModel);
   const [messages, setMessages] = useState<Message[]>([]);
   const [error, setError] = useState("");
@@ -563,6 +567,7 @@ export default function AgenticClient({
   }
 
   function handleNewTask() {
+    stopSpeech();
     conversationRef.current += 1;
     setMessages([]);
     setPrompt("");
@@ -575,6 +580,7 @@ export default function AgenticClient({
   }
 
   function handleSignOut() {
+    stopSpeech();
     conversationRef.current += 1;
     const nextSessionId = crypto.randomUUID();
 
@@ -615,6 +621,7 @@ export default function AgenticClient({
     try {
       const currentSessionId = sessionId || getOrCreateSessionId();
       await deleteHistory(currentSessionId);
+      stopSpeech();
       conversationRef.current += 1;
       setMessages([]);
       setConsoleEntries([]);
@@ -743,6 +750,23 @@ export default function AgenticClient({
                     <MarkdownText text={message.content} />
                   </div>
                 )}
+                {message.role === "assistant" && !message.isTyping && message.content.trim() && (
+                  <button
+                    type="button"
+                    className="message-speak-button"
+                    disabled={!speechSupported}
+                    aria-label={speakingId === message.id ? "Stop reading response" : "Speak response"}
+                    aria-pressed={speakingId === message.id}
+                    title={speechSupported ? "Read response aloud" : "Speech is unavailable in this browser"}
+                    onClick={(event) => {
+                      const content = event.currentTarget.closest("article")?.querySelector<HTMLElement>(".message-markdown");
+                      speak(message.id, content?.innerText || message.content);
+                    }}
+                  >
+                    {speakingId === message.id ? <Square size={15} aria-hidden="true" /> : <Volume2 size={15} aria-hidden="true" />}
+                    <span>{speakingId === message.id ? "Stop" : "Speak"}</span>
+                  </button>
+                )}
               </article>
             ))}
 
@@ -776,6 +800,7 @@ export default function AgenticClient({
               </article>
             )}
 
+            {speechError && <p role="status" className="message-error">{speechError}</p>}
             <div className="conversation-end" ref={conversationEndRef} aria-hidden="true" />
           </div>
 
