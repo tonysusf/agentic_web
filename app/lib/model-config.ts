@@ -1,12 +1,12 @@
-export const DEFAULT_MODEL = "nvidia/nemotron-3-super-120b-a12b:free";
+export const DEFAULT_MODEL = "nvidia/nemotron-3.5-super-vl:free";
 export const DEFAULT_CONTEXT_WINDOW_LENGTH = 4;
 
 export type ModelKind = "chat" | "embedding";
 
 export const MODEL_OPTIONS = [
   {
-    id: "nvidia/nemotron-3-super-120b-a12b:free",
-    label: "NVIDIA Nemotron 3 Super 120B",
+    id: DEFAULT_MODEL,
+    label: "NVIDIA Nemotron 3.5 Super VL",
     kind: "chat"
   },
   {
@@ -15,18 +15,18 @@ export const MODEL_OPTIONS = [
     kind: "chat"
   },
   {
-    id: "google/gemma-4-31b-it:free",
-    label: "Google Gemma 4 31B",
+    id: "google/gemma-4-26b-a4b-it:free",
+    label: "Google Gemma 4 26B A4B",
     kind: "chat"
   },
   {
-    id: "nvidia/nemotron-3-embed-1b:free",
-    label: "NVIDIA Nemotron 3 Embed 1B",
+    id: "nvidia/nemotron-3.5-embed-1b:free",
+    label: "NVIDIA Nemotron 3.5 Embed 1B",
     kind: "embedding"
   },
   {
-    id: "nvidia/llama-nemotron-embed-vl-1b-v2:free",
-    label: "NVIDIA Llama Nemotron Embed VL 1B V2",
+    id: "nvidia/nemotron-3.5-embed-8b:free",
+    label: "NVIDIA Nemotron 3.5 Embed 8B",
     kind: "embedding"
   }
 ] as const satisfies ReadonlyArray<{ id: string; label: string; kind: ModelKind }>;
@@ -34,8 +34,7 @@ export const MODEL_OPTIONS = [
 const RETIRED_MODELS: Record<string, string> = {
   "openai/gpt-oss-20b:free": DEFAULT_MODEL,
   "openai/gpt-oss-120b:free": DEFAULT_MODEL,
-  "openrouter/free": DEFAULT_MODEL,
-  "google/gemma-4-26b-a4b-it:free": DEFAULT_MODEL
+  "openrouter/free": DEFAULT_MODEL
 };
 
 export function getConfiguredModel() {
